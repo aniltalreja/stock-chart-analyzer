@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Chart Analyzer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d1a;--bg2:#13131f;--bg3:#1a1a2e;--bg4:#1e1e38;
+  --border:#252545;--border2:#2e2e5a;
+  --text:#e8e8f0;--text2:#8890aa;--text3:#556070;
+  --blue:#4da6ff;--green:#44ee88;--red:#ff5555;--amber:#ffaa00;--purple:#bb88ff;
+  --radius:10px;
+}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh;overflow-x:hidden}
+
+.header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:7px;background:#1a3a6a;display:flex;align-items:center;justify-content:center;font-size:15px}
+.header h1{font-size:14px;font-weight:600}
+.header span{font-size:10.5px;color:var(--text3)}
+.badge{margin-left:auto;font-size:10px;padding:3px 8px;border-radius:20px;background:#1a2a1a;color:#44ee88;border:1px solid #2a4a2a}
+
+.main{display:flex;height:calc(100vh - 53px)}
+
+/* LEFT */
+.left{width:272px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sec{font-size:10.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;padding:10px 13px 5px}
+
+/* API key */
+.apikey-wrap{margin:0 11px 9px;position:relative}
+.apikey-wrap input{width:100%;background:var(--bg3);border:1.5px solid var(--border);border-radius:8px;padding:7px 34px 7px 10px;color:var(--text);font-size:11px;font-family:monospace;outline:none}
+.apikey-wrap input:focus{border-color:var(--border2)}
+.apikey-wrap input::placeholder{color:var(--text3)}
+.apikey-hint{font-size:10px;color:var(--text3);margin-top:3px;padding-left:2px}
+.apikey-saved{font-size:10px;color:var(--green);margin-top:3px;padding-left:2px;display:none}
+.key-save-btn{position:absolute;right:6px;top:6px;background:var(--blue);border:none;border-radius:5px;color:#fff;font-size:10px;padding:2px 7px;cursor:pointer}
+
+/* Input methods */
+.input-methods{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 11px 9px}
+.method-btn{background:var(--bg3);border:1.5px solid var(--border);border-radius:8px;padding:9px 4px;cursor:pointer;text-align:center;transition:all .18s;color:var(--text2);font-size:10.5px;line-height:1.4}
+.method-btn:hover{background:var(--bg4);border-color:var(--border2);color:var(--text)}
+.method-btn.active{border-color:var(--blue);background:rgba(77,166,255,0.08);color:var(--blue)}
+.method-btn .micon{font-size:18px;display:block;margin-bottom:3px}
+
+/* Upload zone */
+.upload-zone{margin:0 11px 9px;border:1.5px dashed var(--border2);border-radius:var(--radius);padding:18px;text-align:center;cursor:pointer;transition:all .2s;position:relative;display:none}
+.upload-zone.show{display:block}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--blue);background:rgba(77,166,255,0.05)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-zone p{font-size:11.5px;color:var(--text2);line-height:1.5}
+.upload-zone .hint{font-size:10px;color:var(--text3);margin-top:3px}
+
+/* Paste zone */
+.paste-zone{margin:0 11px 9px;border:1.5px dashed var(--border2);border-radius:var(--radius);padding:18px;text-align:center;cursor:pointer;transition:all .2s;display:none}
+.paste-zone.show{display:block}
+.paste-zone:hover,.paste-zone.active-paste{border-color:var(--purple);background:rgba(187,136,255,0.05)}
+.paste-zone p{font-size:11.5px;color:var(--text2);line-height:1.5}
+.paste-zone .hint{font-size:10px;color:var(--text3);margin-top:3px}
+.paste-zone .shortcut{display:inline-block;background:var(--bg4);border:1px solid var(--border2);border-radius:5px;padding:1px 7px;font-size:10.5px;font-family:monospace;color:var(--text2);margin-top:6px}
+
+/* Thumb */
+.thumb-wrap{margin:0 11px 8px;position:relative;display:none}
+.thumb-wrap.show{display:block}
+.thumb-wrap img{width:100%;border-radius:8px;display:block;max-height:150px;object-fit:cover}
+.thumb-wrap .remove{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,0.75);border:none;color:#fff;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center}
+
+/* Analyze button */
+.analyze-btn{margin:0 11px 10px;width:calc(100% - 22px);padding:10px;border-radius:var(--radius);border:none;background:var(--blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:8px}
+.analyze-btn:hover{background:#3a90ee}
+.analyze-btn:disabled{background:#1a2a3a;color:var(--text3);cursor:not-allowed}
+.analyze-btn .spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.analyze-btn.loading .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Points list */
+.points-list{flex:1;overflow-y:auto;padding:0 7px 12px}
+.pt-btn{display:block;width:100%;text-align:left;background:var(--bg3);border:1.5px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:5px;cursor:pointer;transition:all .18s;color:var(--text)}
+.pt-btn:hover{background:var(--bg4);border-color:var(--border2)}
+.pt-btn.active{border-color:var(--c,#4da6ff);background:rgba(0,0,0,0.18)}
+.pt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,#4da6ff);margin-right:6px;vertical-align:middle}
+.pt-title{font-size:12px;font-weight:600}
+.pt-short{font-size:10.5px;color:var(--text3);margin-top:2px;line-height:1.4}
+.pt-btn.active .pt-short{color:#889}
+.empty-state{padding:20px 14px;text-align:center;color:var(--text3);font-size:11.5px;line-height:1.7}
+
+/* RIGHT */
+.right{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.chart-area{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg)}
+#baseImg{display:block;max-width:100%;max-height:100%;object-fit:contain}
+#svgOvl{position:absolute;pointer-events:none;top:0;left:0}
+.drop-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3)}
+.drop-hint .big-icon{font-size:44px;opacity:.25}
+.drop-hint p{font-size:12.5px}
+.infobox{position:absolute;bottom:0;left:0;right:0;background:rgba(8,8,20,0.95);border-top:1px solid var(--border2);padding:10px 18px;font-size:12px;line-height:1.6;color:#ccd;display:none;max-height:110px;overflow-y:auto}
+.infobox.on{display:block}
+.infobox b{color:#fff;font-size:12.5px}
+.infobox .ci{float:right;background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;line-height:1;margin-left:8px}
+.loading-overlay{position:absolute;inset:0;background:rgba(13,13,26,0.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;backdrop-filter:blur(4px);z-index:10}
+.loading-overlay.on{display:flex}
+.big-spinner{width:38px;height:38px;border:3px solid rgba(77,166,255,0.2);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+.loading-overlay p{font-size:12.5px;color:var(--text2)}
+.loading-steps{font-size:11px;color:var(--text3);text-align:center;line-height:1.9}
+.toast{position:fixed;bottom:18px;right:18px;background:#2a1010;border:1px solid #4a2020;color:#ff8888;padding:9px 14px;border-radius:8px;font-size:12px;display:none;z-index:200;max-width:300px}
+.toast.on{display:block}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">📊</div>
+  <h1>Stock Chart Analyzer <span>by Gemini AI</span></h1>
+  <div class="badge">● AI Powered</div>
+</div>
+
+<div class="main">
+  <div class="left">
+
+    <div class="sec">Gemini API Key</div>
+    <div class="apikey-wrap">
+      <input type="password" id="apiKey" placeholder="AIzaSy..." autocomplete="off"/>
+      <button class="key-save-btn" onclick="saveKey()">Save</button>
+      <div class="apikey-hint" id="keyHint">aistudio.google.com/apikey se lo — free hai</div>
+      <div class="apikey-saved" id="keySaved">✓ Key saved hai (browser mein)</div>
+    </div>
+
+    <div class="sec">Chart Input</div>
+    <div class="input-methods">
+      <button class="method-btn active" id="m-paste" onclick="setMethod('paste')">
+        <span class="micon">📋</span>Paste Image
+      </button>
+      <button class="method-btn" id="m-upload" onclick="setMethod('upload')">
+        <span class="micon">📁</span>File Upload
+      </button>
+    </div>
+
+    <!-- Paste zone -->
+    <div class="paste-zone show" id="pasteZone" tabindex="0">
+      <p>📋 Screenshot copy karo<br>phir yahan paste karo</p>
+      <span class="shortcut">Ctrl+V</span>
+      <div class="hint" style="margin-top:6px">TradingView pe chart kholo<br>Snipping Tool se copy karo → Ctrl+V</div>
+    </div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="image/*"/>
+      <p>📂 Click karo ya drag-drop karo<br>chart image yahan</p>
+      <div class="hint">TradingView / NSE / BSE screenshot</div>
+    </div>
+
+    <!-- Thumbnail -->
+    <div class="thumb-wrap" id="thumbWrap">
+      <img id="thumbImg" src="" alt=""/>
+      <button class="remove" id="removeBtn">✕</button>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" disabled>
+      <div class="spinner"></div>
+      <span>🔍 Analyze Chart</span>
+    </button>
+
+    <div class="sec" id="pointsTitle" style="display:none">
+      Analysis Points <span style="color:#44ee88;font-size:9.5px">click to highlight</span>
+    </div>
+    <div class="points-list" id="pointsList">
+      <div class="empty-state">Chart paste karo aur<br>Analyze karo 👆<br><br>
+        <span style="font-size:10px;color:#334">Supports: Ichimoku, Volume Profile,<br>RSI, MACD, Candlestick patterns</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="chart-area" id="chartArea">
+      <div class="drop-hint" id="dropHint">
+        <div class="big-icon">📊</div>
+        <p>Left panel se chart paste/upload karo</p>
+      </div>
+      <img id="baseImg" src="" alt="" style="display:none"/>
+      <svg id="svgOvl" width="0" height="0"></svg>
+      <div class="infobox" id="infobox">
+        <button class="ci" id="closeInfo">×</button>
+        <span id="infoContent"></span>
+      </div>
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="big-spinner"></div>
+        <p id="loadingMsg">Gemini chart analyze kar raha hai...</p>
+        <div class="loading-steps">
+          Image decode ho rahi hai...<br>
+          Ichimoku / Volume levels detect ho rahe hain...<br>
+          Key levels aur annotations ban rahe hain...
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var imgB64=null, imgMime='image/jpeg', imgW=0, imgH=0, activeId=null, points=[];
+var currentMethod='paste';
+
+// ── LOAD SAVED KEY ──
+window.addEventListener('load', function(){
+  var saved = localStorage.getItem('gemini_api_key');
+  if(saved){
+    document.getElementById('apiKey').value = saved;
+    document.getElementById('keyHint').style.display='none';
+    document.getElementById('keySaved').style.display='block';
+  }
+});
+
+function saveKey(){
+  var k = document.getElementById('apiKey').value.trim();
+  if(!k){showToast('Pehle key daalo');return;}
+  localStorage.setItem('gemini_api_key', k);
+  document.getElementById('keyHint').style.display='none';
+  document.getElementById('keySaved').style.display='block';
+  checkEnableBtn();
+}
+
+document.getElementById('apiKey').addEventListener('input', function(){
+  document.getElementById('keySaved').style.display='none';
+  document.getElementById('keyHint').style.display='block';
+  checkEnableBtn();
+});
+
+// ── METHOD SWITCHER ──
+function setMethod(m){
+  currentMethod=m;
+  ['paste','upload'].forEach(function(id){
+    document.getElementById('m-'+id).classList.toggle('active', id===m);
+  });
+  document.getElementById('pasteZone').classList.toggle('show', m==='paste');
+  document.getElementById('uploadZone').classList.toggle('show', m==='upload');
+}
+
+// ── FILE UPLOAD ──
+var fileInput=document.getElementById('fileInput');
+var uploadZone=document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover',function(e){e.preventDefault();uploadZone.classList.add('drag');});
+uploadZone.addEventListener('dragleave',function(){uploadZone.classList.remove('drag');});
+uploadZone.addEventListener('drop',function(e){
+  e.preventDefault();uploadZone.classList.remove('drag');
+  if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change',function(){if(fileInput.files[0]) loadFile(fileInput.files[0]);});
+
+// ── PASTE ──
+document.addEventListener('paste',function(e){
+  var items=e.clipboardData&&e.clipboardData.items;
+  if(!items) return;
+  for(var i=0;i<items.length;i++){
+    if(items[i].type.indexOf('image')!==-1){
+      var blob=items[i].getAsFile();
+      if(blob){loadFile(blob);break;}
+    }
+  }
+});
+
+// ── LOAD FILE ──
+function loadFile(f){
+  imgMime = f.type || 'image/jpeg';
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var src=e.target.result;
+    var tmp=new Image();
+    tmp.onload=function(){
+      imgW=tmp.naturalWidth; imgH=tmp.naturalHeight;
+      imgB64=src.split(',')[1];
+      document.getElementById('thumbImg').src=src;
+      document.getElementById('baseImg').src=src;
+      document.getElementById('thumbWrap').classList.add('show');
+      document.getElementById('baseImg').style.display='block';
+      document.getElementById('dropHint').style.display='none';
+      checkEnableBtn();
+      resetPoints();
+      document.getElementById('svgOvl').innerHTML='';
+      document.getElementById('infobox').className='infobox';
+    };
+    tmp.src=src;
+  };
+  reader.readAsDataURL(f);
+}
+
+function checkEnableBtn(){
+  var key = document.getElementById('apiKey').value.trim();
+  analyzeBtn.disabled = !(key && imgB64);
+}
+
+document.getElementById('removeBtn').addEventListener('click',function(){
+  imgB64=null;
+  document.getElementById('thumbWrap').classList.remove('show');
+  document.getElementById('baseImg').style.display='none';
+  document.getElementById('dropHint').style.display='flex';
+  document.getElementById('fileInput').value='';
+  analyzeBtn.disabled=true; resetPoints();
+  document.getElementById('svgOvl').innerHTML='';
+  document.getElementById('infobox').className='infobox';
+});
+
+// ── ANALYZE ──
+var analyzeBtn=document.getElementById('analyzeBtn');
+analyzeBtn.addEventListener('click', doAnalyze);
+
+async function doAnalyze(){
+  var apiKey=document.getElementById('apiKey').value.trim();
+  if(!apiKey||!imgB64) return;
+  analyzeBtn.disabled=true; analyzeBtn.classList.add('loading');
+  document.getElementById('loadingOverlay').classList.add('on');
+  resetPoints();
+  document.getElementById('svgOvl').innerHTML='';
+  document.getElementById('infobox').className='infobox';
+
+  var prompt='You are an expert Indian stock market technical analyst. Analyze this chart image carefully.\n\nIdentify ALL key technical elements visible:\n- Ichimoku Cloud (kumo) position, color, and what it means\n- Current price position relative to cloud, kijun, tenkan\n- Volume Profile levels: POC, VAH, VAL, major volume nodes\n- Key resistance levels\n- Key support levels\n- Momentum indicators if visible (RSI, Stoch, etc)\n- Volume patterns (high volume bars, selling/buying spikes)\n- Any supply/demand zones, trend lines, or notable patterns\n\nFor EACH element, provide coordinates as PERCENTAGE of image dimensions (0-100%).\n\nRespond ONLY with a valid JSON array. No markdown, no text outside JSON:\n[\n  {\n    "id": "unique_id",\n    "title": "Short title max 6 words",\n    "color": "#hexcolor",\n    "short": "One line Hinglish summary",\n    "desc": "2-3 lines Hinglish trading explanation",\n    "shapes": [\n      {"t":"rect","x":0,"y":0,"w":50,"h":10,"fill":"rgba(r,g,b,0.2)","stroke":"#hex","sw":2},\n      {"t":"hline","y":50,"x1":0,"x2":56,"col":"#hex","sw":2,"dash":"6,4"},\n      {"t":"label","x":1,"y":48,"txt":"label text","col":"#hex","bg":"rgba(0,0,0,0.8)","fs":12}\n    ]\n  }\n]\n\nColor guide: red/orange for resistance, green for support, blue for CMP, purple for indicators, yellow for zones.\nIdentify 8-14 key points. Image is '+imgW+'x'+imgH+' px.';
+
+  try {
+    var resp = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+apiKey,
+      {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          contents:[{
+            parts:[
+              {inline_data:{mime_type: imgMime, data: imgB64}},
+              {text: prompt}
+            ]
+          }],
+          generationConfig:{temperature:0.2, maxOutputTokens:4000}
+        })
+      }
+    );
+    if(!resp.ok){
+      var err=await resp.json();
+      throw new Error(err.error?.message||'API error '+resp.status);
+    }
+    var data=await resp.json();
+    var raw=data.candidates?.[0]?.content?.parts?.[0]?.text||'';
+    raw=raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+    points=JSON.parse(raw);
+    renderPoints();
+  } catch(e){
+    showToast('Error: '+e.message);
+    console.error(e);
+  } finally {
+    analyzeBtn.disabled=false; analyzeBtn.classList.remove('loading');
+    document.getElementById('loadingOverlay').classList.remove('on');
+  }
+}
+
+// ── RENDER SIDEBAR POINTS ──
+function renderPoints(){
+  var list=document.getElementById('pointsList');
+  var title=document.getElementById('pointsTitle');
+  if(!points.length){list.innerHTML='<div class="empty-state">Koi points nahi mila</div>';return;}
+  title.style.display='block'; list.innerHTML='';
+  points.forEach(function(p){
+    var btn=document.createElement('button');
+    btn.className='pt-btn'; btn.id='pb_'+p.id;
+    btn.style.setProperty('--c',p.color||'#4da6ff');
+    btn.innerHTML='<span class="pt-dot"></span><span class="pt-title">'+esc(p.title)+'</span><div class="pt-short">'+esc(p.short||'')+'</div>';
+    btn.onclick=function(){activate(p.id);};
+    list.appendChild(btn);
+  });
+}
+
+function resetPoints(){
+  activeId=null; points=[];
+  document.getElementById('pointsList').innerHTML='<div class="empty-state">Chart paste karo aur<br>Analyze karo 👆</div>';
+  document.getElementById('pointsTitle').style.display='none';
+}
+
+// ── SVG OVERLAY ──
+function getImgRect(){
+  var r=document.getElementById('baseImg').getBoundingClientRect();
+  var wr=document.getElementById('chartArea').getBoundingClientRect();
+  return{w:r.width,h:r.height,l:r.left-wr.left,t:r.top-wr.top};
+}
+function pct(v,total){return v/100*total;}
+
+function drawPoint(pt){
+  var R=getImgRect();
+  var svg=document.getElementById('svgOvl');
+  svg.setAttribute('width',R.w); svg.setAttribute('height',R.h);
+  svg.style.left=R.l+'px'; svg.style.top=R.t+'px';
+  svg.innerHTML='';
+  var ns='http://www.w3.org/2000/svg';
+  (pt.shapes||[]).forEach(function(s){
+    if(s.t==='rect'){
+      var el=document.createElementNS(ns,'rect');
+      el.setAttribute('x',pct(s.x,R.w)); el.setAttribute('y',pct(s.y,R.h));
+      el.setAttribute('width',pct(s.w,R.w)); el.setAttribute('height',pct(s.h,R.h));
+      el.setAttribute('fill',s.fill||'rgba(255,255,255,0.1)');
+      el.setAttribute('stroke',s.stroke||'#fff'); el.setAttribute('stroke-width',s.sw||1.5);
+      el.setAttribute('rx','3'); if(s.dash)el.setAttribute('stroke-dasharray',s.dash);
+      svg.appendChild(el);
+    } else if(s.t==='hline'){
+      var el=document.createElementNS(ns,'line');
+      el.setAttribute('x1',pct(s.x1||0,R.w)); el.setAttribute('x2',pct(s.x2||100,R.w));
+      el.setAttribute('y1',pct(s.y,R.h)); el.setAttribute('y2',pct(s.y,R.h));
+      el.setAttribute('stroke',s.col||'#fff'); el.setAttribute('stroke-width',s.sw||2);
+      if(s.dash)el.setAttribute('stroke-dasharray',s.dash); svg.appendChild(el);
+    } else if(s.t==='label'){
+      var fs=s.fs||12; var tw=String(s.txt||'').length*fs*0.58+16; var th=fs+12;
+      var bx=pct(s.x||0,R.w); var by=pct(s.y||0,R.h);
+      bx=Math.min(bx,R.w-tw-4); by=Math.max(by,2);
+      var bg2=document.createElementNS(ns,'rect');
+      bg2.setAttribute('x',bx); bg2.setAttribute('y',by);
+      bg2.setAttribute('width',tw); bg2.setAttribute('height',th);
+      bg2.setAttribute('fill',s.bg||'rgba(0,0,0,0.8)'); bg2.setAttribute('rx','4'); svg.appendChild(bg2);
+      var t=document.createElementNS(ns,'text');
+      t.setAttribute('x',bx+8); t.setAttribute('y',by+th-5);
+      t.setAttribute('fill',s.col||'#fff'); t.setAttribute('font-size',fs);
+      t.setAttribute('font-family','system-ui,sans-serif'); t.setAttribute('font-weight','500');
+      t.textContent=s.txt||''; svg.appendChild(t);
+    }
+  });
+}
+
+function activate(id){
+  if(activeId===id){
+    activeId=null; document.getElementById('svgOvl').innerHTML='';
+    document.getElementById('infobox').className='infobox';
+    document.querySelectorAll('.pt-btn').forEach(function(b){b.classList.remove('active');});
+    return;
+  }
+  activeId=id;
+  document.querySelectorAll('.pt-btn').forEach(function(b){b.classList.remove('active');});
+  var pb=document.getElementById('pb_'+id); if(pb)pb.classList.add('active');
+  var pt=points.find(function(x){return x.id===id;}); if(!pt)return;
+  drawPoint(pt);
+  document.getElementById('infoContent').innerHTML='<b>'+esc(pt.title)+'</b> &nbsp;'+esc(pt.desc||'');
+  document.getElementById('infobox').className='infobox on';
+}
+
+document.getElementById('closeInfo').onclick=function(){
+  document.getElementById('infobox').className='infobox';
+  document.getElementById('svgOvl').innerHTML=''; activeId=null;
+  document.querySelectorAll('.pt-btn').forEach(function(b){b.classList.remove('active');});
+};
+
+window.addEventListener('resize',function(){
+  if(activeId){var pt=points.find(function(x){return x.id===activeId;});if(pt)drawPoint(pt);}
+});
+
+function showToast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.className='toast on';
+  setTimeout(function(){t.className='toast';},5000);
+}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>
